@@ -1,0 +1,240 @@
+"""Tests dans Home Assistant."""
+
+from datetime import timedelta
+from pathlib import Path
+from unittest.mock import PropertyMock, patch
+
+from freezegun.api import FrozenDateTimeFactory
+from homeassistant.config_entries import SOURCE_USER
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.setup import async_setup_component
+import pytest
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_capture_events,
+    async_fire_time_changed,
+    async_mock_service,
+)
+
+from custom_components.capteur_watch.const import DEFAULTS, DOMAIN, EVENT_PROBLEM, EVENT_RECOVERED
+from custom_components.capteur_watch.diagnostics import async_get_config_entry_diagnostics
+
+SILENT = "sensor.capteur_watch_silent_sensors"
+STATELESS = "sensor.capteur_watch_sensors_without_state"
+LOW = "sensor.capteur_watch_low_batteries"
+WATCHED = "sensor.capteur_watch_watched_sensors"
+PROBLEM = "binary_sensor.capteur_watch_problem"
+
+
+@pytest.fixture
+def zigbee(hass: HomeAssistant) -> MockConfigEntry:
+    entry = MockConfigEntry(domain="mqtt")
+    entry.add_to_hass(hass)
+    return entry
+
+
+def add_device(hass: HomeAssistant, owner: MockConfigEntry, name: str, *kinds: str) -> str:
+    """Crée un appareil ; chaque kind vaut « domaine.classe »."""
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=owner.entry_id, identifiers={("mqtt", name)}, name=name
+    )
+    for kind in kinds:
+        domain, device_class = kind.split(".")
+        er.async_get(hass).async_get_or_create(
+            domain,
+            "mqtt",
+            f"{name}_{device_class}",
+            suggested_object_id=f"{name}_{device_class}",
+            device_id=device.id,
+            original_device_class=device_class,
+        )
+    return device.id
+
+
+def report(hass: HomeAssistant, entity_id: str, value: str) -> None:
+    unit = {"unit_of_measurement": "%"} if entity_id.endswith("battery") else {}
+    hass.states.async_set(entity_id, value, unit)
+
+
+async def setup(hass: HomeAssistant, **options: object) -> MockConfigEntry:
+    entry = MockConfigEntry(domain=DOMAIN, title="Capteur Watch", options={**DEFAULTS, **options})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+async def forward(hass: HomeAssistant, freezer: FrozenDateTimeFactory, **delta: float) -> None:
+    freezer.tick(timedelta(**delta))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+
+async def test_flow(hass: HomeAssistant) -> None:
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], DEFAULTS)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    again = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    assert again["reason"] == "single_instance_allowed"
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**DEFAULTS, "silent_hours": 6}
+    )
+    await hass.async_block_till_done()
+    assert entry.options["silent_hours"] == 6
+
+
+async def test_frozen_sensor(
+    hass: HomeAssistant, zigbee: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    """Un capteur qui affiche encore une valeur mais ne parle plus est repéré."""
+    add_device(hass, zigbee, "salon", "sensor.temperature", "sensor.battery")
+    add_device(hass, zigbee, "porte", "binary_sensor.door", "sensor.battery")
+    problems = async_capture_events(hass, EVENT_PROBLEM)
+    recovered = async_capture_events(hass, EVENT_RECOVERED)
+    for entity in ("sensor.salon_battery", "sensor.porte_battery"):
+        report(hass, entity, "90")
+    report(hass, "sensor.salon_temperature", "19")
+    report(hass, "binary_sensor.porte_door", "off")
+    await setup(hass)
+    assert hass.states.get(SILENT).state == "unknown"
+    await forward(hass, freezer, minutes=16)
+    assert hass.states.get(WATCHED).state == "2"
+    assert hass.states.get(PROBLEM).state == "off"
+    await forward(hass, freezer, hours=20)
+    # La porte n'a pas bougé, mais sa pile a donné signe de vie avec la même valeur.
+    report(hass, "sensor.porte_battery", "90")
+    await forward(hass, freezer, hours=5)
+    assert hass.states.get(SILENT).attributes["names"] == ["salon"]
+    assert hass.states.get(PROBLEM).state == "on"
+    assert [event.data["kind"] for event in problems] == ["silent"]
+    report(hass, "sensor.salon_temperature", "19")
+    await forward(hass, freezer, minutes=6)
+    assert hass.states.get(SILENT).state == "0"
+    assert [event.data["name"] for event in recovered] == ["salon"]
+
+
+async def test_stateless_after_grace(
+    hass: HomeAssistant, zigbee: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    add_device(hass, zigbee, "fuite", "binary_sensor.moisture", "sensor.battery")
+    report(hass, "binary_sensor.fuite_moisture", "unknown")
+    report(hass, "sensor.fuite_battery", "unknown")
+    await setup(hass)
+    await hass.services.async_call(
+        "button", "press", {"entity_id": "button.capteur_watch_check_now"}, blocking=True
+    )
+    assert hass.states.get(STATELESS).state == "unknown"
+    await forward(hass, freezer, minutes=16)
+    assert hass.states.get(STATELESS).attributes["names"] == ["fuite"]
+
+
+async def test_low_battery(
+    hass: HomeAssistant, zigbee: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    """Les piles faibles comptent aussi pour une télécommande, qui n'est pas un capteur."""
+    add_device(hass, zigbee, "bouton", "sensor.battery")
+    add_device(hass, zigbee, "detecteur", "binary_sensor.battery")
+    add_device(hass, zigbee, "plein", "sensor.battery")
+    report(hass, "sensor.bouton_battery", "12")
+    report(hass, "binary_sensor.detecteur_battery", "on")
+    report(hass, "sensor.plein_battery", "80")
+    await setup(hass)
+    await forward(hass, freezer, minutes=16)
+    state = hass.states.get(LOW)
+    assert state.attributes["names"] == ["bouton", "detecteur"]
+    assert state.attributes["devices"][0]["battery"] == 12
+    assert hass.states.get(WATCHED).state == "0"
+
+
+async def test_text_battery(
+    hass: HomeAssistant, zigbee: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    """Une pile en « low / medium / high » compte comme une pile."""
+    device_id = add_device(hass, zigbee, "frigo", "sensor.temperature")
+    er.async_get(hass).async_get_or_create(
+        "sensor",
+        "mqtt",
+        "0x1_battery_state_zigbee2mqtt",
+        suggested_object_id="frigo_battery_state",
+        device_id=device_id,
+    )
+    report(hass, "sensor.frigo_temperature", "4")
+    hass.states.async_set("sensor.frigo_battery_state", "medium")
+    await setup(hass)
+    await forward(hass, freezer, minutes=16)
+    assert hass.states.get(WATCHED).state == "1"
+    assert hass.states.get(LOW).state == "0"
+    hass.states.async_set("sensor.frigo_battery_state", "low")
+    await forward(hass, freezer, minutes=6)
+    assert hass.states.get(LOW).attributes["names"] == ["frigo"]
+
+
+async def test_mains_and_excluded(
+    hass: HomeAssistant, zigbee: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    add_device(hass, zigbee, "tv", "binary_sensor.motion")
+    ignored = add_device(hass, zigbee, "cave", "sensor.temperature", "sensor.battery")
+    for entity in ("binary_sensor.tv_motion", "sensor.cave_temperature"):
+        report(hass, entity, "unavailable")
+    report(hass, "sensor.cave_battery", "5")
+    entry = await setup(hass, excluded_devices=[ignored])
+    await forward(hass, freezer, minutes=16)
+    assert hass.states.get(PROBLEM).state == "off"
+    hass.config_entries.async_update_entry(entry, options={**DEFAULTS, "battery_only": False})
+    await hass.async_block_till_done()
+    await forward(hass, freezer, minutes=16)
+    assert hass.states.get(STATELESS).attributes["names"] == ["cave", "tv"]
+
+
+async def test_restart_does_not_hide_silence(
+    hass: HomeAssistant, zigbee: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    """Une valeur restaurée au redémarrage n'est pas une vraie nouvelle."""
+    add_device(hass, zigbee, "salon", "sensor.temperature", "sensor.battery")
+    report(hass, "sensor.salon_temperature", "19")
+    report(hass, "sensor.salon_battery", "90")
+    entry = await setup(hass)
+    await forward(hass, freezer, minutes=16)
+    await forward(hass, freezer, hours=23)
+    report(hass, "sensor.salon_temperature", "19")
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    await forward(hass, freezer, hours=1)
+    assert hass.states.get(SILENT).attributes["names"] == ["salon"]
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    assert "salon" not in str(diagnostics)
+    assert await hass.config_entries.async_remove(entry.entry_id)
+
+
+async def test_blueprint(
+    hass: HomeAssistant, zigbee: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    calls = async_mock_service(hass, "notify", "test")
+    add_device(hass, zigbee, "salon", "sensor.temperature", "sensor.battery")
+    report(hass, "sensor.salon_temperature", "19")
+    report(hass, "sensor.salon_battery", "90")
+    await setup(hass)
+    folder = Path(__file__).parent.parent / "blueprints/automation"
+    with patch(
+        "homeassistant.components.blueprint.models.DomainBlueprints.blueprint_folder",
+        new_callable=PropertyMock,
+        return_value=folder,
+    ):
+        data = {"title": "{{ titre }}", "message": "{{ message }}"}
+        inputs = {"actions": [{"action": "notify.test", "data": data}]}
+        path = "capteur_watch/alerte_capteur.yaml"
+        config = {"automation": {"use_blueprint": {"path": path, "input": inputs}}}
+        assert await async_setup_component(hass, "automation", config)
+        await hass.async_block_till_done()
+    await forward(hass, freezer, minutes=16)
+    report(hass, "sensor.salon_battery", "15")
+    await forward(hass, freezer, minutes=6)
+    assert calls[0].data == {"title": "🪫 Pile faible", "message": "salon : 15 %"}
+    await forward(hass, freezer, hours=25)
+    assert calls[1].data["title"] == "🔇 Capteur muet"
+    assert "plus de nouvelles depuis le" in calls[1].data["message"]

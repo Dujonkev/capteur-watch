@@ -1,0 +1,78 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Watch your sensors",
+        "description": "Temperature, humidity, door, motion, leak, smoke… sensors are found automatically.",
+        "data": {
+          "silent_hours": "Silent after",
+          "battery_level": "Low battery below",
+          "grace_minutes": "Wait after a restart",
+          "battery_only": "Battery-powered sensors only",
+          "excluded_devices": "Devices to ignore"
+        },
+        "data_description": {
+          "silent_hours": "A sensor is silent when it has sent nothing for this long, even if it still shows a value.",
+          "battery_level": "Level at which the battery needs replacing.",
+          "grace_minutes": "Gives sensors time to come back before they are checked.",
+          "battery_only": "Recommended: avoids alerts for a TV or PC that is simply off.",
+          "excluded_devices": "These devices are never checked."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Capteur Watch is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Settings",
+        "data": {
+          "silent_hours": "Silent after",
+          "battery_level": "Low battery below",
+          "grace_minutes": "Wait after a restart",
+          "battery_only": "Battery-powered sensors only",
+          "excluded_devices": "Devices to ignore"
+        },
+        "data_description": {
+          "silent_hours": "A sensor is silent when it has sent nothing for this long, even if it still shows a value.",
+          "battery_level": "Level at which the battery needs replacing.",
+          "grace_minutes": "Gives sensors time to come back before they are checked.",
+          "battery_only": "Recommended: avoids alerts for a TV or PC that is simply off.",
+          "excluded_devices": "These devices are never checked."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "silent": {
+        "name": "Silent sensors",
+        "unit_of_measurement": "sensors"
+      },
+      "stateless": {
+        "name": "Sensors without state",
+        "unit_of_measurement": "sensors"
+      },
+      "low_battery": {
+        "name": "Low batteries",
+        "unit_of_measurement": "sensors"
+      },
+      "watched": {
+        "name": "Watched sensors",
+        "unit_of_measurement": "sensors"
+      }
+    },
+    "binary_sensor": {
+      "problem": {
+        "name": "Problem"
+      }
+    },
+    "button": {
+      "check_now": {
+        "name": "Check now"
+      }
+    }
+  }
+}

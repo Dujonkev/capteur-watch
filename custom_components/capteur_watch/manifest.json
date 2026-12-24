@@ -1,0 +1,17 @@
+{
+  "domain": "capteur_watch",
+  "name": "Capteur Watch",
+  "codeowners": [
+    "@Dujonkev"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/Dujonkev/capteur-watch",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/Dujonkev/capteur-watch/issues",
+  "loggers": [
+    "custom_components.capteur_watch"
+  ],
+  "single_config_entry": true,
+  "version": "1.0.0"
+}

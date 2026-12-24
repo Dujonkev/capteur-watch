@@ -1,0 +1,29 @@
+{
+  "entity": {
+    "sensor": {
+      "silent": {
+        "default": "mdi:access-point-off",
+        "state": {
+          "0": "mdi:access-point-check"
+        }
+      },
+      "stateless": {
+        "default": "mdi:help-network-outline"
+      },
+      "low_battery": {
+        "default": "mdi:battery-alert-variant-outline",
+        "state": {
+          "0": "mdi:battery-check-outline"
+        }
+      },
+      "watched": {
+        "default": "mdi:radar"
+      }
+    },
+    "button": {
+      "check_now": {
+        "default": "mdi:magnify-scan"
+      }
+    }
+  }
+}

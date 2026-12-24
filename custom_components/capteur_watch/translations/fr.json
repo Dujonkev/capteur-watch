@@ -1,0 +1,78 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Surveiller les capteurs",
+        "description": "Les capteurs de température, humidité, porte, mouvement, fuite, fumée… sont trouvés tout seuls.",
+        "data": {
+          "silent_hours": "Muet après",
+          "battery_level": "Pile faible sous",
+          "grace_minutes": "Attente après un redémarrage",
+          "battery_only": "Seulement les capteurs à pile",
+          "excluded_devices": "Appareils à ignorer"
+        },
+        "data_description": {
+          "silent_hours": "Un capteur est muet s'il n'a rien envoyé pendant ce temps, même s'il affiche encore une valeur.",
+          "battery_level": "Niveau à partir duquel la pile est à changer.",
+          "grace_minutes": "Laisse aux capteurs le temps de revenir avant de les vérifier.",
+          "battery_only": "Conseillé : évite les alertes pour une TV ou un PC simplement éteint.",
+          "excluded_devices": "Ces appareils ne sont jamais vérifiés."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Capteur Watch est déjà installé."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Réglages",
+        "data": {
+          "silent_hours": "Muet après",
+          "battery_level": "Pile faible sous",
+          "grace_minutes": "Attente après un redémarrage",
+          "battery_only": "Seulement les capteurs à pile",
+          "excluded_devices": "Appareils à ignorer"
+        },
+        "data_description": {
+          "silent_hours": "Un capteur est muet s'il n'a rien envoyé pendant ce temps, même s'il affiche encore une valeur.",
+          "battery_level": "Niveau à partir duquel la pile est à changer.",
+          "grace_minutes": "Laisse aux capteurs le temps de revenir avant de les vérifier.",
+          "battery_only": "Conseillé : évite les alertes pour une TV ou un PC simplement éteint.",
+          "excluded_devices": "Ces appareils ne sont jamais vérifiés."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "silent": {
+        "name": "Capteurs muets",
+        "unit_of_measurement": "capteurs"
+      },
+      "stateless": {
+        "name": "Capteurs sans état",
+        "unit_of_measurement": "capteurs"
+      },
+      "low_battery": {
+        "name": "Piles faibles",
+        "unit_of_measurement": "capteurs"
+      },
+      "watched": {
+        "name": "Capteurs surveillés",
+        "unit_of_measurement": "capteurs"
+      }
+    },
+    "binary_sensor": {
+      "problem": {
+        "name": "Problème"
+      }
+    },
+    "button": {
+      "check_now": {
+        "name": "Vérifier maintenant"
+      }
+    }
+  }
+}

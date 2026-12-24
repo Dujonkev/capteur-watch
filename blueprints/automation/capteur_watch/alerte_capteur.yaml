@@ -1,0 +1,50 @@
+blueprint:
+  name: "Capteur Watch : alerte capteur"
+  description: Prévient quand un capteur devient muet, perd son état ou a une pile faible.
+  domain: automation
+  source_url: https://github.com/Dujonkev/capteur-watch/blob/main/blueprints/automation/capteur_watch/alerte_capteur.yaml
+  input:
+    problemes:
+      name: Problèmes à signaler
+      default: ["silent", "stateless", "low_battery"]
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Capteur muet
+              value: silent
+            - label: Capteur sans état
+              value: stateless
+            - label: Pile faible
+              value: low_battery
+    actions:
+      name: Actions
+      description: "Variables disponibles : {{ titre }} et {{ message }}."
+      selector:
+        action: {}
+
+mode: queued
+max: 20
+
+triggers:
+  - trigger: event
+    event_type: capteur_watch_problem
+
+variables:
+  problemes: !input problemes
+  capteur: "{{ trigger.event.data.name }}"
+  piece: "{{ trigger.event.data.area | default('') }}"
+  titre: >-
+    {{ {'silent': '🔇 Capteur muet', 'stateless': '❓ Capteur sans état',
+    'low_battery': '🪫 Pile faible'}[trigger.event.data.kind] }}
+  message: >-
+    {{ capteur }}{{ ' (' ~ piece ~ ')' if piece else '' }}
+    {%- if trigger.event.data.kind == 'low_battery' and trigger.event.data.battery is defined %} : {{ trigger.event.data.battery | round(0) | int }} %
+    {%- elif trigger.event.data.kind == 'silent' %} : plus de nouvelles depuis le {{ as_local(as_datetime(trigger.event.data.last_seen)).strftime('%d/%m à %H:%M') }}
+    {%- endif %}
+
+conditions:
+  - condition: template
+    value_template: "{{ trigger.event.data.kind in problemes }}"
+
+actions: !input actions

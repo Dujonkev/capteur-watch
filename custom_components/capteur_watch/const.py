@@ -1,0 +1,52 @@
+"""Constantes de Capteur Watch."""
+
+from __future__ import annotations
+
+from homeassistant.const import Platform
+
+DOMAIN = "capteur_watch"
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SENSOR]
+
+CONF_SILENT = "silent_hours"
+CONF_BATTERY = "battery_level"
+CONF_GRACE = "grace_minutes"
+CONF_BATTERY_ONLY = "battery_only"
+CONF_EXCLUDED = "excluded_devices"
+
+DEFAULTS = {
+    CONF_SILENT: 24,
+    CONF_BATTERY: 20,
+    CONF_GRACE: 15,
+    CONF_BATTERY_ONLY: True,
+    CONF_EXCLUDED: [],
+}
+
+# Un appareil est surveillé s'il a au moins une mesure de ce type.
+WATCHED_CLASSES = {
+    "sensor": {
+        "carbon_dioxide",
+        "humidity",
+        "illuminance",
+        "moisture",
+        "pressure",
+        "temperature",
+    },
+    "binary_sensor": {
+        "carbon_monoxide",
+        "door",
+        "garage_door",
+        "gas",
+        "moisture",
+        "motion",
+        "occupancy",
+        "opening",
+        "presence",
+        "smoke",
+        "tamper",
+        "vibration",
+        "window",
+    },
+}
+
+EVENT_PROBLEM = f"{DOMAIN}_problem"
+EVENT_RECOVERED = f"{DOMAIN}_recovered"
