@@ -28,6 +28,7 @@ from .const import (
     CONF_BATTERY,
     CONF_BATTERY_ONLY,
     CONF_EXCLUDED,
+    CONF_EXCLUDED_LABELS,
     CONF_GRACE,
     CONF_SILENT,
     DOMAIN,
@@ -99,6 +100,8 @@ class CapteurWatcher:
         self._grace = timedelta(minutes=entry.options[CONF_GRACE])
         self._battery_only: bool = entry.options[CONF_BATTERY_ONLY]
         self._excluded = set(entry.options[CONF_EXCLUDED])
+        # Absent des réglages enregistrés avant la 1.1.
+        self._excluded_labels = set(entry.options.get(CONF_EXCLUDED_LABELS, []))
         self._store = store_for(hass)
         self._seen: dict[str, datetime] = {}
         self._trust_after: datetime | None = None
@@ -140,7 +143,11 @@ class CapteurWatcher:
         areas = _area_names(self.hass)
         present: set[str] = set()
         for device in dr.async_get(self.hass).devices.values():
-            if device.disabled or device.id in self._excluded:
+            if (
+                device.disabled
+                or device.id in self._excluded
+                or device.labels & self._excluded_labels
+            ):
                 continue
             entries = er.async_entries_for_device(entities, device.id)
             states = [

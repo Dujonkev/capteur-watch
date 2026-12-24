@@ -238,3 +238,31 @@ async def test_blueprint(
     await forward(hass, freezer, hours=25)
     assert calls[1].data["title"] == "🔇 Capteur muet"
     assert "plus de nouvelles depuis le" in calls[1].data["message"]
+
+
+async def test_excluded_label(
+    hass: HomeAssistant, zigbee: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    """Une étiquette posée ou retirée compte dès la vérification suivante."""
+    device_id = add_device(hass, zigbee, "cave", "sensor.temperature", "sensor.battery")
+    add_device(hass, zigbee, "salon", "sensor.temperature", "sensor.battery")
+    for name in ("cave", "salon"):
+        report(hass, f"sensor.{name}_temperature", "19")
+        report(hass, f"sensor.{name}_battery", "5")
+    devices = dr.async_get(hass)
+    devices.async_update_device(device_id, labels={"no_watch", "sous_sol"})
+    await setup(hass, excluded_labels=["no_watch"])
+    await forward(hass, freezer, minutes=16)
+    assert hass.states.get(LOW).attributes["names"] == ["salon"]
+    assert hass.states.get(WATCHED).state == "1"
+    devices.async_update_device(device_id, labels={"sous_sol"})
+    await forward(hass, freezer, minutes=6)
+    assert hass.states.get(LOW).attributes["names"] == ["cave", "salon"]
+
+
+async def test_options_from_1_0(hass: HomeAssistant) -> None:
+    """Les réglages enregistrés par la 1.0 se chargent toujours."""
+    options = {key: value for key, value in DEFAULTS.items() if key != "excluded_labels"}
+    entry = MockConfigEntry(domain=DOMAIN, options=options)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
