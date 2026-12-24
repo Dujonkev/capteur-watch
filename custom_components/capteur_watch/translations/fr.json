@@ -9,14 +9,16 @@
           "battery_level": "Pile faible sous",
           "grace_minutes": "Attente après un redémarrage",
           "battery_only": "Seulement les capteurs à pile",
-          "excluded_devices": "Appareils à ignorer"
+          "excluded_devices": "Appareils à ignorer",
+          "excluded_labels": "Étiquettes à ignorer"
         },
         "data_description": {
           "silent_hours": "Un capteur est muet s'il n'a rien envoyé pendant ce temps, même s'il affiche encore une valeur.",
           "battery_level": "Niveau à partir duquel la pile est à changer.",
           "grace_minutes": "Laisse aux capteurs le temps de revenir avant de les vérifier.",
           "battery_only": "Conseillé : évite les alertes pour une TV ou un PC simplement éteint.",
-          "excluded_devices": "Ces appareils ne sont jamais vérifiés."
+          "excluded_devices": "Ces appareils ne sont jamais vérifiés.",
+          "excluded_labels": "Les appareils qui portent une de ces étiquettes ne sont jamais vérifiés. Mets l'étiquette sur l'appareil, pas sur ses entités."
         }
       }
     },
@@ -33,14 +35,16 @@
           "battery_level": "Pile faible sous",
           "grace_minutes": "Attente après un redémarrage",
           "battery_only": "Seulement les capteurs à pile",
-          "excluded_devices": "Appareils à ignorer"
+          "excluded_devices": "Appareils à ignorer",
+          "excluded_labels": "Étiquettes à ignorer"
         },
         "data_description": {
           "silent_hours": "Un capteur est muet s'il n'a rien envoyé pendant ce temps, même s'il affiche encore une valeur.",
           "battery_level": "Niveau à partir duquel la pile est à changer.",
           "grace_minutes": "Laisse aux capteurs le temps de revenir avant de les vérifier.",
           "battery_only": "Conseillé : évite les alertes pour une TV ou un PC simplement éteint.",
-          "excluded_devices": "Ces appareils ne sont jamais vérifiés."
+          "excluded_devices": "Ces appareils ne sont jamais vérifiés.",
+          "excluded_labels": "Les appareils qui portent une de ces étiquettes ne sont jamais vérifiés. Mets l'étiquette sur l'appareil, pas sur ses entités."
         }
       }
     }

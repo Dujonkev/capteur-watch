@@ -12,6 +12,7 @@ CONF_BATTERY = "battery_level"
 CONF_GRACE = "grace_minutes"
 CONF_BATTERY_ONLY = "battery_only"
 CONF_EXCLUDED = "excluded_devices"
+CONF_EXCLUDED_LABELS = "excluded_labels"
 
 DEFAULTS = {
     CONF_SILENT: 24,
@@ -19,6 +20,7 @@ DEFAULTS = {
     CONF_GRACE: 15,
     CONF_BATTERY_ONLY: True,
     CONF_EXCLUDED: [],
+    CONF_EXCLUDED_LABELS: [],
 }
 
 # Un appareil est surveillé s'il a au moins une mesure de ce type.

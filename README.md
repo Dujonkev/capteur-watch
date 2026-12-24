@@ -44,6 +44,7 @@ Appareils surveillés : ceux qui mesurent température, humidité, CO₂, pressi
 | Attente après un redémarrage | 15 min |
 | Seulement les capteurs à pile | Oui : évite une alerte pour une TV éteinte |
 | Appareils à ignorer | Aucun |
+| Étiquettes à ignorer | Aucune : pose l'étiquette sur l'appareil, il est ignoré dès la vérification suivante |
 
 ## 🔔 Être prévenu
 

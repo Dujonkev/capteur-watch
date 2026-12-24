@@ -13,6 +13,7 @@ from .const import (
     CONF_BATTERY,
     CONF_BATTERY_ONLY,
     CONF_EXCLUDED,
+    CONF_EXCLUDED_LABELS,
     CONF_GRACE,
     CONF_SILENT,
     DEFAULTS,
@@ -40,6 +41,9 @@ SCHEMA = vol.Schema(
         vol.Required(CONF_BATTERY_ONLY): selector.BooleanSelector(),
         vol.Optional(CONF_EXCLUDED, default=[]): selector.DeviceSelector(
             selector.DeviceSelectorConfig(multiple=True)
+        ),
+        vol.Optional(CONF_EXCLUDED_LABELS, default=[]): selector.LabelSelector(
+            selector.LabelSelectorConfig(multiple=True)
         ),
     }
 )

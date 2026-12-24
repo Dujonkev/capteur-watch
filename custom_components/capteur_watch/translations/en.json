@@ -9,14 +9,16 @@
           "battery_level": "Low battery below",
           "grace_minutes": "Wait after a restart",
           "battery_only": "Battery-powered sensors only",
-          "excluded_devices": "Devices to ignore"
+          "excluded_devices": "Devices to ignore",
+          "excluded_labels": "Labels to ignore"
         },
         "data_description": {
           "silent_hours": "A sensor is silent when it has sent nothing for this long, even if it still shows a value.",
           "battery_level": "Level at which the battery needs replacing.",
           "grace_minutes": "Gives sensors time to come back before they are checked.",
           "battery_only": "Recommended: avoids alerts for a TV or PC that is simply off.",
-          "excluded_devices": "These devices are never checked."
+          "excluded_devices": "These devices are never checked.",
+          "excluded_labels": "Devices with one of these labels are never checked. Add the label to the device, not to its entities."
         }
       }
     },
@@ -33,14 +35,16 @@
           "battery_level": "Low battery below",
           "grace_minutes": "Wait after a restart",
           "battery_only": "Battery-powered sensors only",
-          "excluded_devices": "Devices to ignore"
+          "excluded_devices": "Devices to ignore",
+          "excluded_labels": "Labels to ignore"
         },
         "data_description": {
           "silent_hours": "A sensor is silent when it has sent nothing for this long, even if it still shows a value.",
           "battery_level": "Level at which the battery needs replacing.",
           "grace_minutes": "Gives sensors time to come back before they are checked.",
           "battery_only": "Recommended: avoids alerts for a TV or PC that is simply off.",
-          "excluded_devices": "These devices are never checked."
+          "excluded_devices": "These devices are never checked.",
+          "excluded_labels": "Devices with one of these labels are never checked. Add the label to the device, not to its entities."
         }
       }
     }
