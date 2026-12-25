@@ -142,7 +142,7 @@ class CapteurWatcher:
         entities = er.async_get(self.hass)
         areas = _area_names(self.hass)
         present: set[str] = set()
-        for device in dr.async_get(self.hass).devices.values():
+        for device in _all_devices(dr.async_get(self.hass)):
             if (
                 device.disabled
                 or device.id in self._excluded
@@ -238,6 +238,15 @@ class CapteurWatcher:
                 self.hass.bus.async_fire(
                     EVENT_RECOVERED, {"kind": kind, **before[device_id].as_dict()}
                 )
+
+
+def _all_devices(registry: dr.DeviceRegistry) -> list[dr.DeviceEntry]:
+    """Tous les appareils : le registre donne les fiches, ou les identifiants sur les anciennes versions."""
+    found = (
+        item if isinstance(item, dr.DeviceEntry) else registry.async_get(item)
+        for item in registry.devices
+    )
+    return [device for device in found if device is not None]
 
 
 def _area_names(hass: HomeAssistant) -> dict[str, str]:

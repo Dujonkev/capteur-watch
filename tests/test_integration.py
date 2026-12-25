@@ -8,7 +8,11 @@ from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import (
+    device_registry as dr,
+    entity_registry as er,
+    label_registry as lr,
+)
 from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant_custom_component.common import (
@@ -249,6 +253,9 @@ async def test_excluded_label(
     for name in ("cave", "salon"):
         report(hass, f"sensor.{name}_temperature", "19")
         report(hass, f"sensor.{name}_battery", "5")
+    labels = lr.async_get(hass)
+    for name in ("no_watch", "sous_sol"):
+        labels.async_create(name)
     devices = dr.async_get(hass)
     devices.async_update_device(device_id, labels={"no_watch", "sous_sol"})
     await setup(hass, excluded_labels=["no_watch"])
