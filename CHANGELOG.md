@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 1.1.3
+
+Une suggestion de bastgau, sur le forum HACF.
+
+- **Capteurs surveillés** : l'entité `sensor.capteur_watch_watched_sensors` expose désormais la liste triée des entités surveillées dans l'attribut `entities`, exclu automatiquement du recorder (`_unrecorded_attributes`) pour ne pas alourdir la base de données.
+
 ## 1.1.2
 
 Deux retours de bastgau, sur le forum HACF.
