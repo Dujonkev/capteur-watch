@@ -59,6 +59,7 @@ class WatchedCount(CapteurWatchEntity, SensorEntity):
 
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _unrecorded_attributes = frozenset({"entities"})
 
     def __init__(self, watcher: CapteurWatcher) -> None:
         super().__init__(watcher, "watched")
@@ -70,5 +71,9 @@ class WatchedCount(CapteurWatchEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """Heure de la dernière vérification."""
-        return {"last_check": self.watcher.last_check}
+        """Heure de la dernière vérification et entités suivies (non enregistrées)."""
+        report = self.watcher.report
+        return {
+            "last_check": self.watcher.last_check,
+            "entities": report.watched_entities if report else [],
+        }

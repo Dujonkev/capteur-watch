@@ -32,6 +32,7 @@ from custom_components.capteur_watch.const import (
     EVENT_RECOVERED,
 )
 from custom_components.capteur_watch.diagnostics import async_get_config_entry_diagnostics
+from custom_components.capteur_watch.sensor import WatchedCount
 
 SILENT = "sensor.capteur_watch_silent_sensors"
 STATELESS = "sensor.capteur_watch_sensors_without_state"
@@ -116,6 +117,11 @@ async def test_frozen_sensor(
     assert hass.states.get(SILENT).state == "unknown"
     await forward(hass, freezer, minutes=16)
     assert hass.states.get(WATCHED).state == "2"
+    assert hass.states.get(WATCHED).attributes["entities"] == [
+        "binary_sensor.porte_door",
+        "sensor.salon_temperature",
+    ]
+    assert "entities" in WatchedCount._unrecorded_attributes
     assert hass.states.get(PROBLEM).state == "off"
     await forward(hass, freezer, hours=20)
     # La porte n'a pas bougé, mais sa pile a donné signe de vie avec la même valeur.

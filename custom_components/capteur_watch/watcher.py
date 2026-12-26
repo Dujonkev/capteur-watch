@@ -79,6 +79,7 @@ class Report:
     """Résultat d'une vérification."""
 
     watched: int = 0
+    watched_entities: list[str] = field(default_factory=list)
     findings: dict[str, list[Finding]] = field(
         default_factory=lambda: {SILENT: [], STATELESS: [], LOW_BATTERY: []}
     )
@@ -186,12 +187,14 @@ class CapteurWatcher:
             if not measures or (self._battery_only and not batteries):
                 continue
             report.watched += 1
+            report.watched_entities.extend(state.entity_id for state in measures)
             present.add(device.id)
             finding.last_seen = self._last_seen(device.id, [state for _, state in states], now)
             if all(state.state in NO_STATE for state in measures):
                 report.findings[STATELESS].append(finding)
             elif now - finding.last_seen >= self._silent:
                 report.findings[SILENT].append(finding)
+        report.watched_entities.sort()
         for items in report.findings.values():
             items.sort(key=lambda item: item.name.casefold())
         # Appareils supprimés ou exclus : leur historique ne sert plus.
