@@ -50,5 +50,8 @@ WATCHED_CLASSES = {
     },
 }
 
+# Heure du démarrage, gardée quand les réglages changent.
+DATA_STARTED = f"{DOMAIN}_started"
+
 EVENT_PROBLEM = f"{DOMAIN}_problem"
 EVENT_RECOVERED = f"{DOMAIN}_recovered"

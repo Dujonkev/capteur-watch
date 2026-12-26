@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from math import ceil
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -31,6 +32,7 @@ from .const import (
     CONF_EXCLUDED_LABELS,
     CONF_GRACE,
     CONF_SILENT,
+    DATA_STARTED,
     DOMAIN,
     EVENT_PROBLEM,
     EVENT_RECOVERED,
@@ -118,9 +120,23 @@ class CapteurWatcher:
     def _on_started(self, hass: HomeAssistant) -> None:
         # Juste après un redémarrage, beaucoup de capteurs sont « inconnus » et les valeurs
         # restaurées ressemblent à des nouvelles fraîches : on laisse passer ce délai.
-        self._trust_after = dt_util.utcnow() + self._grace
-        self.entry.async_on_unload(async_call_later(hass, self._grace, self._on_timer))
+        # Changer un réglage recharge l'intégration sans redémarrer : le délai ne repart pas.
+        now = dt_util.utcnow()
+        self._trust_after = hass.data.setdefault(DATA_STARTED, now) + self._grace
         self.entry.async_on_unload(async_track_time_interval(hass, self._on_timer, SCAN_INTERVAL))
+        if now >= self._trust_after:
+            self.check()
+        else:
+            self.entry.async_on_unload(
+                async_call_later(hass, self._trust_after - now, self._on_timer)
+            )
+
+    @property
+    def minutes_left(self) -> int | None:
+        """Minutes avant la première vérification ; None tant que Home Assistant démarre."""
+        if self._trust_after is None:
+            return None
+        return max(0, ceil((self._trust_after - dt_util.utcnow()).total_seconds() / 60))
 
     @callback
     def _on_timer(self, now: datetime) -> None:

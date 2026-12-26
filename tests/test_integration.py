@@ -8,12 +8,14 @@ from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import (
     device_registry as dr,
     entity_registry as er,
     label_registry as lr,
 )
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -22,7 +24,13 @@ from pytest_homeassistant_custom_component.common import (
     async_mock_service,
 )
 
-from custom_components.capteur_watch.const import DEFAULTS, DOMAIN, EVENT_PROBLEM, EVENT_RECOVERED
+from custom_components.capteur_watch.const import (
+    DATA_STARTED,
+    DEFAULTS,
+    DOMAIN,
+    EVENT_PROBLEM,
+    EVENT_RECOVERED,
+)
 from custom_components.capteur_watch.diagnostics import async_get_config_entry_diagnostics
 
 SILENT = "sensor.capteur_watch_silent_sensors"
@@ -129,9 +137,10 @@ async def test_stateless_after_grace(
     report(hass, "binary_sensor.fuite_moisture", "unknown")
     report(hass, "sensor.fuite_battery", "unknown")
     await setup(hass)
-    await hass.services.async_call(
-        "button", "press", {"entity_id": "button.capteur_watch_check_now"}, blocking=True
-    )
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            "button", "press", {"entity_id": "button.capteur_watch_check_now"}, blocking=True
+        )
     assert hass.states.get(STATELESS).state == "unknown"
     await forward(hass, freezer, minutes=16)
     assert hass.states.get(STATELESS).attributes["names"] == ["fuite"]
@@ -206,6 +215,8 @@ async def test_restart_does_not_hide_silence(
     await forward(hass, freezer, minutes=16)
     await forward(hass, freezer, hours=23)
     report(hass, "sensor.salon_temperature", "19")
+    # Un vrai redémarrage oublie l'heure de démarrage gardée en mémoire.
+    del hass.data[DATA_STARTED]
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     await forward(hass, freezer, hours=1)
@@ -273,3 +284,52 @@ async def test_options_from_1_0(hass: HomeAssistant) -> None:
     entry = MockConfigEntry(domain=DOMAIN, options=options)
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
+
+
+async def press(hass: HomeAssistant) -> None:
+    await hass.services.async_call(
+        "button", "press", {"entity_id": "button.capteur_watch_check_now"}, blocking=True
+    )
+
+
+async def test_button_explains_the_wait(
+    hass: HomeAssistant, zigbee: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    """Pendant l'attente, le bouton dit pourquoi il ne vérifie pas."""
+    add_device(hass, zigbee, "salon", "sensor.temperature", "sensor.battery")
+    report(hass, "sensor.salon_temperature", "19")
+    report(hass, "sensor.salon_battery", "90")
+    await setup(hass)
+    freezer.tick(timedelta(minutes=5))
+    with pytest.raises(HomeAssistantError) as error:
+        await press(hass)
+    assert error.value.translation_key == "waiting"
+    assert error.value.translation_placeholders == {"minutes": "10"}
+    assert hass.states.get(WATCHED).state == "unknown"
+    await forward(hass, freezer, minutes=11)
+    await press(hass)
+    assert hass.states.get(WATCHED).state == "1"
+
+
+async def test_options_do_not_restart_the_wait(
+    hass: HomeAssistant, zigbee: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    """Changer un réglage n'est pas un redémarrage."""
+    device_id = add_device(hass, zigbee, "salon", "sensor.temperature", "sensor.battery")
+    add_device(hass, zigbee, "cave", "sensor.temperature", "sensor.battery")
+    for name in ("salon", "cave"):
+        report(hass, f"sensor.{name}_temperature", "19")
+        report(hass, f"sensor.{name}_battery", "90")
+    entry = await setup(hass)
+    await forward(hass, freezer, minutes=16)
+    assert hass.states.get(WATCHED).state == "2"
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, "excluded_devices": [device_id]}
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(WATCHED).state == "1"
+    # Pendant l'attente, un changement ne la prolonge pas non plus.
+    hass.data[DATA_STARTED] = dt_util.utcnow() - timedelta(minutes=10)
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "silent_hours": 6})
+    await hass.async_block_till_done()
+    assert entry.runtime_data.minutes_left == 5

@@ -78,5 +78,13 @@
         "name": "Vérifier maintenant"
       }
     }
+  },
+  "exceptions": {
+    "starting": {
+      "message": "Home Assistant démarre encore. Réessaie dans quelques minutes."
+    },
+    "waiting": {
+      "message": "Home Assistant vient de démarrer : les capteurs ont encore {minutes} min pour revenir. La vérification se fera toute seule ensuite."
+    }
   }
 }

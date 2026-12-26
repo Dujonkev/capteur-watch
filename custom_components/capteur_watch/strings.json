@@ -78,5 +78,13 @@
         "name": "Check now"
       }
     }
+  },
+  "exceptions": {
+    "starting": {
+      "message": "Home Assistant is still starting. Try again in a few minutes."
+    },
+    "waiting": {
+      "message": "Home Assistant has just started: sensors have {minutes} more min to come back. The check will then run on its own."
+    }
   }
 }
