@@ -1,6 +1,7 @@
 {
   "domain": "capteur_watch",
   "name": "Capteur Watch",
+  "after_dependencies": ["frontend", "http"],
   "codeowners": [
     "@Dujonkev"
   ],

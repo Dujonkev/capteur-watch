@@ -2,13 +2,32 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.typing import ConfigType
 
-from .const import PLATFORMS
+from .const import DOMAIN, PLATFORMS
 from .watcher import CapteurWatcher, store_for
 
 type CapteurWatchConfigEntry = ConfigEntry[CapteurWatcher]
+
+CARD_URL = f"/{DOMAIN}_static/capteur-watch-card.js"
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Enregistre la carte Lovelace intégrée Capteur Watch."""
+    www_dir = Path(__file__).parent / "www"
+    if getattr(hass, "http", None) is not None and www_dir.is_dir():
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig(f"/{DOMAIN}_static", str(www_dir), cache_headers=False)]
+        )
+    if "frontend" in hass.config.components:
+        add_extra_js_url(hass, CARD_URL)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: CapteurWatchConfigEntry) -> bool:
