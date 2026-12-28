@@ -4,6 +4,13 @@
 
 <p align="center"><b>Repère les capteurs qui ne parlent plus, même quand ils affichent encore une valeur.</b></p>
 
+<p align="center">
+  <a href="https://github.com/Dujonkev/capteur-watch/releases"><img src="https://img.shields.io/github/v/release/Dujonkev/capteur-watch?label=version&color=0b5fa5" alt="Dernière version"></a>
+  <a href="https://github.com/Dujonkev/capteur-watch/actions/workflows/validate.yaml"><img src="https://github.com/Dujonkev/capteur-watch/actions/workflows/validate.yaml/badge.svg" alt="Validation"></a>
+  <a href="https://forum.hacf.fr/t/86968"><img src="https://img.shields.io/badge/forum-HACF-18BCF2" alt="Sujet sur le forum HACF"></a>
+  <a href="https://buymeacoffee.com/mrdjango"><img src="https://img.shields.io/badge/M'offrir%20un%20caf%C3%A9-FF813F?logo=buymeacoffee&logoColor=white" alt="M'offrir un café"></a>
+</p>
+
 <p align="center"><i>English summary at the <a href="#-english">end of this page</a>.</i></p>
 
 Un détecteur de fuite dont la pile est morte peut rester sur « Sec » pendant des mois. Il n'est pas « indisponible », donc rien ne te prévient. Capteur Watch regarde **la dernière fois que chaque capteur a vraiment donné de ses nouvelles**.
