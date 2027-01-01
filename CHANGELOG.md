@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 1.2.0
+
+- **Carte de tableau de bord intégrée** (`custom:capteur-watch-card`) : chargée automatiquement, elle liste les capteurs muets, sans état et à pile faible, en thème clair ou sombre.
+- **Blueprint** : version minimale de Home Assistant déclarée (`min_version`).
+
 ## 1.1.3
 
 Une suggestion de bastgau, sur le forum HACF.
