@@ -46,7 +46,9 @@ async def _async_reload(hass: HomeAssistant, entry: CapteurWatchConfigEntry) -> 
 
 async def async_unload_entry(hass: HomeAssistant, entry: CapteurWatchConfigEntry) -> bool:
     """Arrête la surveillance."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        await entry.runtime_data.async_stop()
+    return unloaded
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: CapteurWatchConfigEntry) -> None:

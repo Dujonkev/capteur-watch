@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from math import ceil
+from math import ceil, isfinite
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -107,6 +107,8 @@ class CapteurWatcher:
         self._excluded_labels = set(entry.options.get(CONF_EXCLUDED_LABELS, []))
         self._store = store_for(hass)
         self._seen: dict[str, datetime] = {}
+        self._dirty = False
+        self._stopped = False
         self._trust_after: datetime | None = None
         self._listeners: list[Callable[[], None]] = []
 
@@ -116,6 +118,12 @@ class CapteurWatcher:
             if when := dt_util.parse_datetime(value):
                 self._seen[device_id] = when
         self.entry.async_on_unload(async_at_started(self.hass, self._on_started))
+
+    async def async_stop(self) -> None:
+        """Écrit l'historique en attente et annule la sauvegarde différée."""
+        self._stopped = True
+        if self._dirty:
+            await self._store.async_save(self._dump())
 
     @callback
     def _on_started(self, hass: HomeAssistant) -> None:
@@ -147,13 +155,19 @@ class CapteurWatcher:
     def async_listen(self, listener: Callable[[], None]) -> Callable[[], None]:
         """Abonne une entité ; renvoie la fonction de désabonnement."""
         self._listeners.append(listener)
-        return lambda: self._listeners.remove(listener)
+
+        @callback
+        def _unsubscribe() -> None:
+            if listener in self._listeners:
+                self._listeners.remove(listener)
+
+        return _unsubscribe
 
     @callback
     def check(self) -> None:
         """Passe tous les capteurs en revue."""
         now = dt_util.utcnow()
-        if self._trust_after is None or now < self._trust_after:
+        if self._stopped or self._trust_after is None or now < self._trust_after:
             return
         report = Report()
         entities = er.async_get(self.hass)
@@ -199,6 +213,7 @@ class CapteurWatcher:
             items.sort(key=lambda item: item.name.casefold())
         # Appareils supprimés ou exclus : leur historique ne sert plus.
         self._seen = {key: value for key, value in self._seen.items() if key in present}
+        self._dirty = True
         self._store.async_delay_save(self._dump, 30)
         previous, self.report, self.last_check = self.report, report, now
         self._fire_events(previous, report)
@@ -228,17 +243,20 @@ class CapteurWatcher:
             if state.domain == "binary_sensor":
                 flagged = flagged or state.state == STATE_ON
                 continue
-            if state.state == "low":
+            if state.state.casefold() == "low":
                 flagged = True
                 continue
             try:
-                levels.append(float(state.state))
+                value = float(state.state)
             except ValueError:
                 continue
+            if isfinite(value):
+                levels.append(value)
         level = min(levels) if levels else None
         return level, flagged or (level is not None and level <= self._battery)
 
     def _dump(self) -> dict[str, str]:
+        self._dirty = False
         return {device_id: when.isoformat() for device_id, when in self._seen.items()}
 
     @callback

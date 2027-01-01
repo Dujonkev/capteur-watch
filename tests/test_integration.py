@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 from pathlib import Path
+import re
 from unittest.mock import PropertyMock, patch
 
 from freezegun.api import FrozenDateTimeFactory
@@ -33,6 +34,7 @@ from custom_components.capteur_watch.const import (
 )
 from custom_components.capteur_watch.diagnostics import async_get_config_entry_diagnostics
 from custom_components.capteur_watch.sensor import WatchedCount
+from custom_components.capteur_watch.watcher import store_for
 
 SILENT = "sensor.capteur_watch_silent_sensors"
 STATELESS = "sensor.capteur_watch_sensors_without_state"
@@ -339,3 +341,74 @@ async def test_options_do_not_restart_the_wait(
     hass.config_entries.async_update_entry(entry, options={**entry.options, "silent_hours": 6})
     await hass.async_block_till_done()
     assert entry.runtime_data.minutes_left == 5
+
+
+async def test_battery_edge_cases(
+    hass: HomeAssistant, zigbee: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    """Les valeurs non finies (NaN/Inf) sont ignorées et « LOW » est reconnu sans casse."""
+    device_id = add_device(hass, zigbee, "multicapteur", "sensor.temperature", "sensor.battery")
+    er.async_get(hass).async_get_or_create(
+        "sensor",
+        "mqtt",
+        "multicapteur_battery_aux",
+        suggested_object_id="multicapteur_battery_aux",
+        device_id=device_id,
+        original_device_class="battery",
+    )
+    tuya_id = add_device(hass, zigbee, "tuya", "sensor.temperature")
+    er.async_get(hass).async_get_or_create(
+        "sensor",
+        "mqtt",
+        "0x2_battery_state_zigbee2mqtt",
+        suggested_object_id="tuya_battery_state",
+        device_id=tuya_id,
+    )
+    report(hass, "sensor.multicapteur_temperature", "20")
+    report(hass, "sensor.multicapteur_battery", "nan")
+    report(hass, "sensor.multicapteur_battery_aux", "15")
+    report(hass, "sensor.tuya_temperature", "21")
+    hass.states.async_set("sensor.tuya_battery_state", "LOW")
+    await setup(hass)
+    await forward(hass, freezer, minutes=16)
+    state = hass.states.get(LOW)
+    assert state.attributes["names"] == ["multicapteur", "tuya"]
+    by_name = {item["name"]: item for item in state.attributes["devices"]}
+    assert by_name["multicapteur"]["battery"] == 15.0
+
+
+async def test_unload_flushes_and_cancels_delayed_save(
+    hass: HomeAssistant, zigbee: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    """Le déchargement écrit immédiatement l'historique et annule le timer différé."""
+    device_id = add_device(hass, zigbee, "salon", "sensor.temperature", "sensor.battery")
+    report(hass, "sensor.salon_temperature", "19")
+    report(hass, "sensor.salon_battery", "90")
+    entry = await setup(hass)
+    await forward(hass, freezer, minutes=16)
+    watcher = entry.runtime_data
+    assert watcher._store._delay_handle is not None
+    # Déchargement immédiat avant l'expiration des 30 s : les données sont écrites et le timer annulé.
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert watcher._store._delay_handle is None
+    saved = await store_for(hass).async_load()
+    assert saved is not None and device_id in saved
+
+
+async def test_lovelace_card_entity_keys_match(hass: HomeAssistant) -> None:
+    """Toutes les clés d'entités référencées par la carte Lovelace existent réellement."""
+    await setup(hass)
+    card_path = (
+        Path(__file__).parent.parent
+        / "custom_components/capteur_watch/www/capteur-watch-card.js"
+    )
+    source = card_path.read_text(encoding="utf-8")
+    referenced = set(re.findall(r'"((?:sensor|binary_sensor|button)\.[a-z0-9_]+)"', source))
+    actual = {
+        f"{entry.domain}.{entry.translation_key}"
+        for entry in er.async_get(hass).entities.values()
+        if entry.platform == DOMAIN
+    }
+    assert referenced, "Aucune clé d'entité trouvée dans capteur-watch-card.js"
+    assert referenced <= actual
+
