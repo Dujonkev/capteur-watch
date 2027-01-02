@@ -68,6 +68,16 @@ Pour tes propres automatisations, les événements `capteur_watch_problem` et `c
 
 ## 📋 Carte prête à l'emploi
 
+Capteur Watch inclut sa propre carte Lovelace, chargée automatiquement :
+
+```yaml
+type: custom:capteur-watch-card
+```
+
+Tu peux aussi l'ajouter depuis l'éditeur visuel en cherchant **Capteur Watch** (options facultatives : `title` et `device`).
+
+Si tu préfères une carte Markdown standard :
+
 ```yaml
 type: markdown
 title: Capteurs à vérifier
